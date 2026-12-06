@@ -8,9 +8,8 @@ interface Env {
 
 const PORTAL_URL = 'https://portal.pistachioweddings.com/api/public/leads'
 const TIMEOUT_MS = 5000
-const MAX_FIELD = 1000
 
-const clean = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, MAX_FIELD) : '')
+const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 
 export const onRequestPost = async ({ request, env }: { request: Request; env: Env }) => {
   // Only accept same-origin browser posts.
@@ -26,17 +25,29 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
     return new Response(null, { status: 400 })
   }
 
-  const lead = {
-    guests: clean(body.guests),
-    when: clean(body.when),
-    destination: clean(body.destination),
-    notes: clean(body.notes),
-    lang: clean(body.lang),
-    message: clean(body.message),
-    source: 'website-whatsapp-form',
-    page: clean(body.page),
-    submittedAt: new Date().toISOString(),
+  // Portal schema: coupleNames (required), phone 5-30, email, estimatedGuests int 0-5000,
+  // preferredDate, budget, notes, source. At least one of phone/email is required.
+  const coupleNames = clean(body.coupleNames, 200)
+  const phone = clean(body.phone, 30)
+  const email = clean(body.email, 254)
+  const guests = Number(body.estimatedGuests)
+  const phoneOk = phone.length >= 5
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+
+  if (!coupleNames || (!phoneOk && !emailOk)) {
+    return new Response(null, { status: 400 })
   }
+
+  const lead: Record<string, unknown> = { coupleNames, source: 'website-whatsapp-form' }
+  if (phoneOk) lead.phone = phone
+  if (emailOk) lead.email = email
+  if (body.estimatedGuests != null && Number.isInteger(guests) && guests >= 0 && guests <= 5000) {
+    lead.estimatedGuests = guests
+  }
+  const preferredDate = clean(body.preferredDate, 100)
+  if (preferredDate) lead.preferredDate = preferredDate
+  const notes = clean(body.notes, 3000)
+  if (notes) lead.notes = notes
 
   if (!env.PORTAL_LEAD_SECRET) {
     console.error('submit-lead: PORTAL_LEAD_SECRET is not configured')

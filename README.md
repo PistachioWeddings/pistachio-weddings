@@ -12,3 +12,7 @@ Vite + React marketing site, deployed on Cloudflare Pages.
 ## Lead flow
 
 On submit, `Inquiry.tsx` fires a non-blocking `POST /api/submit-lead` (`keepalive`) and immediately opens WhatsApp. The function relays to `https://portal.pistachioweddings.com/api/public/leads` with a 5s timeout. `/api/*` only runs on Cloudflare, not under `vite dev`.
+
+### Portal payload (`POST /api/public/leads`)
+
+The function sends exactly: `coupleNames` (required), `phone` (5-30 chars), `email`, `estimatedGuests` (int 0-5000, midpoint of the chosen range), `preferredDate` (free text, e.g. "June 2027"), `notes` (guest range, destination, free notes, language and the full WhatsApp message), `source: "website-whatsapp-form"`. The portal requires phone or email, so the form requires names and phone; email is optional. Invalid input gets a 400 from the function and is not forwarded.

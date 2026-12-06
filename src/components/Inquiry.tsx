@@ -15,8 +15,11 @@ function yearOptions(flexible: string) {
   return [...years.map(String), flexible]
 }
 
+/** Representative guest count for each `guestOptions` bucket (portal wants an integer). */
+const GUEST_ESTIMATES = [50, 75, 105, 135, 150]
+
 /** Fire-and-forget: never awaited, never throws, so WhatsApp always opens. */
-function sendLead(lead: Record<string, string>) {
+function sendLead(lead: Record<string, string | number | null>) {
   try {
     void fetch('/api/submit-lead', {
       method: 'POST',
@@ -37,6 +40,9 @@ export function Inquiry() {
   const [year, setYear] = useState('')
   const [dest, setDest] = useState<number | null>(null)
   const [notes, setNotes] = useState('')
+  const [names, setNames] = useState('')
+  const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
   const years = useMemo(() => yearOptions(q.flexible), [q.flexible])
 
   const buildMessage = () => {
@@ -59,16 +65,27 @@ export function Inquiry() {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
     const message = buildMessage()
+    const guestLabel = guests !== null ? q.guestOptions[guests] : ''
+    const destLabel = dest !== null ? q.destOptions[dest] : ''
+    const whenLabel = [when !== '' ? q.whenOptions[Number(when)] : '', year !== '' ? years[Number(year)] : '']
+      .filter(Boolean)
+      .join(' ')
     sendLead({
-      guests: guests !== null ? q.guestOptions[guests] : '',
-      when: [when !== '' ? q.whenOptions[Number(when)] : '', year !== '' ? years[Number(year)] : '']
+      coupleNames: names.trim(),
+      phone: phone.trim(),
+      email: email.trim(),
+      estimatedGuests: guests !== null ? GUEST_ESTIMATES[guests] : null,
+      preferredDate: whenLabel,
+      notes: [
+        guestLabel && `Guests: ${guestLabel}`,
+        destLabel && `Destination: ${destLabel}`,
+        notes.trim() && `Notes: ${notes.trim()}`,
+        `Language: ${lang}`,
+        '--- WhatsApp message ---',
+        message,
+      ]
         .filter(Boolean)
-        .join(' '),
-      destination: dest !== null ? q.destOptions[dest] : '',
-      notes: notes.trim(),
-      lang,
-      message,
-      page: window.location.href,
+        .join('\n'),
     })
     // Open WhatsApp synchronously in the click handler (keeps popup blockers happy).
     const url = whatsappUrl(message)
@@ -89,7 +106,50 @@ export function Inquiry() {
             onSubmit={onSubmit}
             className="rounded-2xl border border-hairline bg-white p-6 shadow-card sm:p-8 md:p-10"
           >
-            <fieldset>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <label className="block sm:col-span-2">
+                <span className="text-[0.92rem] font-medium text-ink">{q.names}</span>
+                <input
+                  type="text"
+                  required
+                  maxLength={120}
+                  autoComplete="name"
+                  value={names}
+                  onChange={(e) => setNames(e.target.value)}
+                  placeholder={q.namesPlaceholder}
+                  className="field mt-3"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[0.92rem] font-medium text-ink">{q.phone}</span>
+                <input
+                  type="tel"
+                  required
+                  minLength={5}
+                  maxLength={30}
+                  autoComplete="tel"
+                  dir="ltr"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder={q.phonePlaceholder}
+                  className="field mt-3"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[0.92rem] font-medium text-ink">{q.email}</span>
+                <input
+                  type="email"
+                  maxLength={200}
+                  autoComplete="email"
+                  dir="ltr"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="field mt-3"
+                />
+              </label>
+            </div>
+
+            <fieldset className="mt-8">
               <legend className="text-[0.92rem] font-medium text-ink">{q.guests}</legend>
               <ChipGroup name="guests" options={q.guestOptions} value={guests} onChange={setGuests} />
             </fieldset>
