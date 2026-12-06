@@ -36,8 +36,9 @@ export const links = {
   linkedin: 'https://www.linkedin.com/company/pistachio-weddings/',
 }
 
-/** WhatsApp number that receives inquiry-form messages (digits only, no +). */
-export const WHATSAPP_NUMBER = '972547744622'
+/** WhatsApp number for inquiry messages. Override with VITE_WHATSAPP_NUMBER (build-time) once the new business number is live. */
+export const WHATSAPP_NUMBER =
+  (import.meta.env.VITE_WHATSAPP_NUMBER as string | undefined)?.replace(/\D/g, '') || '972547744622'
 
 export const whatsappUrl = (text?: string) =>
   `https://wa.me/${WHATSAPP_NUMBER}${text ? `?text=${encodeURIComponent(text)}` : ''}`

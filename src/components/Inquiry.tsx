@@ -15,8 +15,22 @@ function yearOptions(flexible: string) {
   return [...years.map(String), flexible]
 }
 
+/** Fire-and-forget: never awaited, never throws, so WhatsApp always opens. */
+function sendLead(lead: Record<string, string>) {
+  try {
+    void fetch('/api/submit-lead', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(lead),
+      keepalive: true, // survives the tab losing focus / navigating to WhatsApp
+    }).catch(() => {})
+  } catch {
+    /* ignore */
+  }
+}
+
 export function Inquiry() {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const q = t.inquiry
   const [guests, setGuests] = useState<number | null>(null)
   const [when, setWhen] = useState('')
@@ -44,7 +58,20 @@ export function Inquiry() {
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
-    const url = whatsappUrl(buildMessage())
+    const message = buildMessage()
+    sendLead({
+      guests: guests !== null ? q.guestOptions[guests] : '',
+      when: [when !== '' ? q.whenOptions[Number(when)] : '', year !== '' ? years[Number(year)] : '']
+        .filter(Boolean)
+        .join(' '),
+      destination: dest !== null ? q.destOptions[dest] : '',
+      notes: notes.trim(),
+      lang,
+      message,
+      page: window.location.href,
+    })
+    // Open WhatsApp synchronously in the click handler (keeps popup blockers happy).
+    const url = whatsappUrl(message)
     const win = window.open(url, '_blank')
     if (win) win.opener = null
     else window.location.href = url
